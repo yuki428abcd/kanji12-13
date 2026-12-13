@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flashcards</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  </style>
+</head>
+<body class="bg-white text-black min-h-screen flex flex-col justify-between p-4 sm:p-6 max-w-xl mx-auto border-x border-black">
+
+  <!-- Top Status & Actions -->
+  <header class="flex justify-between items-center text-sm border-b-2 border-black pb-3 gap-2">
+    <div id="counter" class="font-mono text-base font-bold shrink-0">1 / 75</div>
+    
+    <!-- Mode Switcher -->
+    <div class="flex items-center border border-black rounded p-0.5 font-mono text-xs">
+      <button id="modeNormal" class="px-2 py-0.5 bg-black text-white font-bold transition">通常 (漢字→読み)</button>
+      <button id="modeReverse" class="px-2 py-0.5 hover:bg-black hover:text-white transition">逆 (読み→漢字)</button>
+    </div>
+
+    <!-- Utilities -->
+    <div class="space-x-2 text-xs font-mono shrink-0">
+      <button id="shuffleBtn" class="underline hover:bg-black hover:text-white px-1 py-0.5 transition">SHUFFLE</button>
+      <button id="resetBtn" class="underline hover:bg-black hover:text-white px-1 py-0.5 transition">RESET</button>
+    </div>
+  </header>
+
+  <!-- Main Display Area -->
+  <main class="flex-grow flex flex-col justify-center items-center py-8 cursor-pointer text-center px-2" id="mainArea">
+    
+    <!-- Prompt Element (Front) -->
+    <div id="promptContainer" class="w-full space-y-3 mb-8">
+      <div id="promptMain" class="text-5xl sm:text-7xl font-bold tracking-tight"></div>
+      <div id="promptSub" class="text-sm sm:text-base font-medium text-gray-700 max-w-md mx-auto hidden leading-relaxed"></div>
+    </div>
+
+    <!-- Divider Line (Only visible when revealed) -->
+    <div id="divider" class="w-16 h-0.5 bg-black my-4 invisible"></div>
+
+    <!-- Answer Element (Back / Revealed) -->
+    <div id="answerArea" class="invisible w-full space-y-2">
+      <div id="answerMain" class="text-3xl sm:text-4xl font-bold border-b-2 border-black pb-1 inline-block px-4"></div>
+      <div id="answerSub" class="text-sm sm:text-base font-medium text-gray-800 max-w-md mx-auto pt-2 leading-relaxed"></div>
+    </div>
+
+    <!-- Hint / Toggle Prompt -->
+    <div id="hint" class="mt-12 text-[11px] font-mono tracking-widest text-gray-400">
+      [ SPACE / TAP TO TOGGLE ]
+    </div>
+
+  </main>
+
+  <!-- Bottom Navigation & Controls -->
+  <footer class="space-y-4 pt-4 border-t-2 border-black">
+    
+    <!-- Arrow Controls -->
+    <div class="grid grid-cols-2 gap-3">
+      <button id="prevBtn" class="py-4 border-2 border-black font-bold text-lg active:bg-black active:text-white transition flex justify-center items-center gap-2">
+        <span>←</span> <span>前へ</span>
+      </button>
+      <button id="nextBtn" class="py-4 border-2 border-black font-bold text-lg active:bg-black active:text-white transition flex justify-center items-center gap-2">
+        <span>次へ</span> <span>→</span>
+      </button>
+    </div>
+
+    <!-- Keyboard Shortcut Guidance -->
+    <div class="text-center text-[10px] font-mono text-gray-500">
+      KEYBOARD: ← (PREV) | → (NEXT) | SPACE / ↓ (TOGGLE)
+    </div>
+
+  </footer>
+
+  <script>
+    const dataset = [
+      { w: "一喜一憂", r: "いっきいちゆう", m: "状況の変化に合わせて、喜んだり心配したりすること" },
+      { w: "一刻千金", r: "いっこくせんきん", m: "わずかな時間にも千金ほどの大きな価値があること" },
+      { w: "三寒四温", r: "さんかんしおん", m: "寒い日が3日ほど続いたあと、暖かい日が4日ほど続くこと" },
+      { w: "四苦八苦", r: "しくはっく", m: "非常に苦労すること、あらゆる苦しみ" },
+      { w: "百発百中", r: "ひゃっぱつひゃくちゅう", m: "狙ったものや予想したことがすべて当たること" },
+      { w: "千載一遇", r: "せんざいいちぐう", m: "千年に一度しか巡り会えないような絶好の機会" },
+      { w: "千変万化", r: "せんぺんばんか", m: "物事がさまざまに変化してきわまりないこと" },
+      { w: "一網打尽", r: "いちもうだじん", m: "ひと網で魚をすべて捕らえるように、悪人などを一度に全部捕らえること" },
+      { w: "十中八九", r: "じっちゅうはっく", m: "十のうち八つか九つまで、ほとんど確実にそうなること" },
+      { w: "五里霧中", r: "ごりむちゅう", m: "物事の様子や手がかりがつかめず、方針が立たないこと" },
+      { w: "半信半疑", r: "はんしんはんぎ", m: "半分は信じ、半分は疑うこと" },
+      { w: "自業自得", r: "じごうじとく", m: "自分のした悪い行いの報いを自分自身で受けること" },
+      { w: "独立独歩", r: "どくりつどっぽ", m: "他人に頼らず、自分の信念に従って行動すること" },
+      { w: "以心伝心", r: "いしんでんしん", m: "言葉を使わなくても、互いの心から心へ気持ちが通じ合うこと" },
+      { w: "一長一短", r: "いっちょういったん", m: "長所もあれば短所もあり、完全ではないこと" },
+      { w: "再三再四", r: "さいさんさいし", m: "何度も何度も繰り返すこと" },
+      { w: "寡占市場", r: "かせんしじょう", m: "少数の大企業が供給の大部分を支配している市場" },
+      { w: "和洋折衷", r: "わようせっちゅう", m: "日本風と西洋風のよいところを取り合わせること" },
+      { w: "温室栽培", r: "おんしつさいばい", m: "ガラス張りなどの温室で温度を調節しながら植物を育てること" },
+      { w: "清涼飲料", r: "せいりょういんりょう", m: "飲むと爽快な気分になる、アルコールを含まない飲み物" },
+      { w: "交渉成立", r: "こうしょうせいりつ", m: "相手との話し合いがまとまり、合意に達すること" },
+      { w: "廉価", r: "れんか", m: "値段が安いこと" },
+      { w: "粉砕", r: "ふんさい", m: "粉のように細かく砕くこと、計画などを打ち砕くこと" },
+      { w: "爽快", r: "そうかい", m: "気持ちがさっぱりして心地よいこと" },
+      { w: "高尚", r: "こうしょう", m: "学問・技芸・品性などの程度が高く上品なこと" },
+      { w: "循環", r: "じゅんかん", m: "巡り巡って元のところへ戻ること" },
+      { w: "飢餓", r: "きが", m: "食物が不足してひどく飢えること" },
+      { w: "毀誉", r: "きよ", m: "悪く言うことと褒めること、評判" },
+      { w: "多寡", r: "たか", m: "数量が多いことと少ないこと、分量" },
+      { w: "干渉", r: "かんしょう", m: "他人のことに立ち入って口出しをすること" },
+      { w: "某国", r: "ぼうこく", m: "名を伏せたある国" },
+      { w: "勃発", r: "ぼっぱつ", m: "事件や戦争などが急に起こること" },
+      { w: "覇者", r: "はしゃ", m: "武力や実力で他を制し支配する者、優勝者" },
+      { w: "嗣子", r: "しし", m: "跡継ぎの子、世継ぎ" },
+      { w: "脊髄", r: "せきずい", m: "背骨の中を通る太い中枢神経" },
+      { w: "産婆", r: "さんば", m: "出産を助ける職業の人（助産師の旧称）" },
+      { w: "草餅", r: "くさもち", m: "ヨモギなどを搗き込んだ餅" },
+      { w: "脅威", r: "きょうい", m: "おびやかされること、恐ろしいほどの威力" },
+      { w: "飽食", r: "ほうしょく", m: "十分に満腹するまで食べること" },
+      { w: "戴冠", r: "たいかん", m: "王位につく儀式で冠をかぶること" },
+      { w: "発酵", r: "はっこう", m: "微生物の働きで有機物が分解され有用な物質ができること" },
+      { w: "慶弔", r: "けいちょう", m: "喜び事とお悔やみ事" },
+      { w: "適宜", r: "てきぎ", m: "状況に応じてちょうどよいようにすること" },
+      { w: "増殖", r: "ぞうしょく", m: "生物の個体や細胞が増えること" },
+      { w: "甲乙丙丁", r: "こうおつへいてい", m: "順序や等級を示す語（1番目から4番目）" },
+      { w: "羞恥心", r: "しゅうちしん", m: "恥ずかしいと思う気持ち" },
+      { w: "某所", r: "ぼうしょ", m: "名を伏せたある場所" },
+      { w: "勃興", r: "ぼっこう", m: "勢いよく起こること、急に盛んになること" },
+      { w: "連覇", r: "れんぱ", m: "続けて優勝すること" },
+      { w: "脊柱", r: "せきちゅう", m: "背骨のこと" },
+      { w: "精髄", r: "せいずい", m: "物事の最も大切な中心部分、真髄" },
+      { w: "老婆心", r: "ろうばしん", m: "年老いた女性のようにあれこれと世話を焼く親切心" },
+      { w: "煎餅", r: "せんべい", m: "米や小麦粉を練って薄く焼いた菓子" },
+      { w: "桜餅", r: "さくらもち", m: "塩漬けにした桜の葉で巻いた和菓子" },
+      { w: "脅かす", r: "おびやかす・おどかす", m: "不安や恐怖を与えさせる、威嚇する" },
+      { w: "飽和", r: "ほうわ", m: "ある条件のもとで最大限に達し、それ以上増えない状態" },
+      { w: "戴冠式", r: "たいかんしき", m: "国王や皇帝が即位の際に王冠を授かる儀式" },
+      { w: "酵素", r: "こうそ", m: "生物の体内で化学反応を助けるタンパク質" },
+      { w: "慶賀", r: "けいが", m: "めでたいことを祝うこと" },
+      { w: "弔辞", r: "ちょうじ", m: "死者を悼んで述べる言葉" },
+      { w: "弔い", r: "とむらい", m: "死者の霊を慰めること、葬儀" },
+      { w: "便宜", r: "べんぎ", m: "都合がよいこと、その場に応じた適切な処置" },
+      { w: "養殖", r: "ようしょく", m: "魚介類や海藻などを人工的に育てること" },
+      { w: "批准", r: "ひじゅん", m: "条約に対する国家の最終的な同意と確認" },
+      { w: "凄惨", r: "せいさん", m: "目を覆いたくなるほど悲惨で痛ましい様子" },
+      { w: "舷側", r: "げんそく", m: "船の左右の側面" },
+      { w: "艦艇", r: "かんてい", m: "軍艦とその他の小型軍用船の総称" },
+      { w: "垣根", r: "かきね", m: "家の周りなどの境界に設ける囲い、隔たり" },
+      { w: "覚醒", r: "かくせい", m: "目が覚めること、迷いから覚めて気づくこと" },
+      { w: "塑像", r: "そぞう", m: "粘土や石膏などを練り固めて作った立体像" },
+      { w: "更迭", r: "こうてつ", m: "ある地位や役職の人を他の人に代えること" },
+      { w: "苛烈", r: "かれつ", m: "非常に厳しく激しいこと" },
+      { w: "藍色", r: "あいいろ", m: "深く濃い青色" },
+      { w: "処方箋", r: "しょほうせん", m: "医師が薬の調合や服用方法を記した文書" },
+      { w: "箸置き", r: "はしおき", m: "食卓で箸の先を乗せて置く小さな道具" }
+    ];
+
+    let items = [...dataset];
+    let currentIndex = 0;
+    let isAnswerShown = false;
+    let isReverseMode = false; // false = Normal (Kanji -> Reading/Meaning), true = Reverse (Reading/Meaning -> Kanji)
+
+    // DOM Elements
+    const promptMain = document.getElementById("promptMain");
+    const promptSub = document.getElementById("promptSub");
+    const answerMain = document.getElementById("answerMain");
+    const answerSub = document.getElementById("answerSub");
+    const answerArea = document.getElementById("answerArea");
+    const divider = document.getElementById("divider");
+    const counterEl = document.getElementById("counter");
+    const mainArea = document.getElementById("mainArea");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const shuffleBtn = document.getElementById("shuffleBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const modeNormalBtn = document.getElementById("modeNormal");
+    const modeReverseBtn = document.getElementById("modeReverse");
+
+    function render() {
+      if (items.length === 0) {
+        counterEl.textContent = "0 / 0";
+        promptMain.textContent = "データなし";
+        promptMain.className = "text-3xl sm:text-4xl font-bold tracking-tight text-gray-400";
+        promptSub.textContent = "dataset にデータを追加してください";
+        promptSub.classList.remove("hidden");
+        answerMain.textContent = "";
+        answerSub.textContent = "";
+        isAnswerShown = false;
+        answerArea.classList.add("invisible");
+        divider.classList.add("invisible");
+        return;
+      }
+
+      const current = items[currentIndex];
+      counterEl.textContent = `${currentIndex + 1} / ${items.length}`;
+      
+      if (!isReverseMode) {
+        // Normal Mode: Show Kanji -> Reveal Reading & Meaning
+        promptMain.textContent = current.w;
+        promptMain.className = "text-5xl sm:text-7xl font-bold tracking-tight";
+        promptSub.classList.add("hidden");
+
+        answerMain.textContent = current.r;
+        answerSub.textContent = current.m;
+        answerSub.classList.remove("hidden");
+      } else {
+        // Reverse Mode: Show Reading & Meaning -> Reveal Kanji
+        promptMain.textContent = current.r;
+        promptMain.className = "text-3xl sm:text-4xl font-bold tracking-tight";
+        promptSub.textContent = current.m;
+        promptSub.classList.remove("hidden");
+
+        answerMain.textContent = current.w;
+        answerMain.className = "text-5xl sm:text-6xl font-bold border-b-2 border-black pb-1 inline-block px-4";
+        answerSub.classList.add("hidden");
+      }
+
+      // Reset reveal state
+      isAnswerShown = false;
+      answerArea.classList.add("invisible");
+      divider.classList.add("invisible");
+    }
+
+    function toggleAnswer() {
+      if (items.length === 0) return;
+      isAnswerShown = !isAnswerShown;
+      if (isAnswerShown) {
+        answerArea.classList.remove("invisible");
+        divider.classList.remove("invisible");
+      } else {
+        answerArea.classList.add("invisible");
+        divider.classList.add("invisible");
+      }
+    }
+
+    function nextWord() {
+      if (items.length === 0) return;
+      currentIndex = (currentIndex + 1) % items.length;
+      render();
+    }
+
+    function prevWord() {
+      if (items.length === 0) return;
+      currentIndex = (currentIndex - 1 + items.length) % items.length;
+      render();
+    }
+
+    function shuffleItems() {
+      if (items.length === 0) return;
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+      currentIndex = 0;
+      render();
+    }
+
+    function resetItems() {
+      items = [...dataset];
+      currentIndex = 0;
+      render();
+    }
+
+    function setMode(reverse) {
+      isReverseMode = reverse;
+      if (isReverseMode) {
+        modeReverseBtn.className = "px-2 py-0.5 bg-black text-white font-bold transition";
+        modeNormalBtn.className = "px-2 py-0.5 hover:bg-black hover:text-white transition";
+      } else {
+        modeNormalBtn.className = "px-2 py-0.5 bg-black text-white font-bold transition";
+        modeReverseBtn.className = "px-2 py-0.5 hover:bg-black hover:text-white transition";
+      }
+      render();
+    }
+
+    // Events
+    mainArea.addEventListener("click", toggleAnswer);
+    nextBtn.addEventListener("click", (e) => { e.stopPropagation(); nextWord(); });
+    prevBtn.addEventListener("click", (e) => { e.stopPropagation(); prevWord(); });
+    shuffleBtn.addEventListener("click", shuffleItems);
+    resetBtn.addEventListener("click", resetItems);
+    modeNormalBtn.addEventListener("click", () => setMode(false));
+    modeReverseBtn.addEventListener("click", () => setMode(true));
+
+    // Keyboard support
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") {
+        nextWord();
+      } else if (e.key === "ArrowLeft") {
+        prevWord();
+      } else if (e.key === " " || e.key === "ArrowDown") {
+        e.preventDefault();
+        toggleAnswer();
+      }
+    });
+
+    // Initialize
+    render();
+  </script>
+</body>
+</html>
